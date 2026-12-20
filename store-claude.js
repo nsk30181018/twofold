@@ -22,7 +22,7 @@
     return out;
   };
 
-  // A task as the connector sends it: { id, content, dueDate, recurring, priority: "p1".."p4", sectionId }.
+  // A task as the connector sends it: { id, content, description (only when set), dueDate, recurring, priority: "p1".."p4", sectionId }.
   // dueDate is "YYYY-MM-DD", or "YYYY-MM-DDTHH:MM:SS" in the person's own time.
   const normalize = (t) => {
     const due = typeof t.dueDate === 'string' ? t.dueDate : '';
@@ -30,6 +30,7 @@
     return {
       id: String(t.id),
       content: String(t.content || '').trim() || 'Untitled',
+      notes: typeof t.description === 'string' ? t.description : '',
       priority: p ? Number(p[1]) : 4,
       date: /^\d{4}-\d\d-\d\d/.test(due) ? due.slice(0, 10) : null,
       time: /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(due) ? due.slice(11, 16) : null,
@@ -133,6 +134,7 @@
         const words = f.due ? dueWords(f.due) : 'remove';
         const r = await call('add-tasks', { tasks: [{
           content: f.content, projectId: projects[list], priority: 'p' + (f.priority || 4),
+          ...(f.notes ? { description: f.notes } : {}),
           ...(f.sectionId ? { sectionId: f.sectionId } : {}), ...(words !== 'remove' ? { dueString: words } : {}),
         }] });
         const made = firstOf(r, 'tasks');
@@ -143,6 +145,8 @@
         await init();
         const change = { id };
         if (patch.content !== undefined) change.content = patch.content;
+        // An empty description clears the notes.
+        if (patch.notes !== undefined) change.description = patch.notes;
         if (patch.priority !== undefined) change.priority = 'p' + patch.priority;
         // Never send the project or sub-list back unless it changes: the connector treats them as a move.
         if (patch.sectionId !== undefined) { if (patch.sectionId) change.sectionId = patch.sectionId; else change.projectId = projects[list]; }

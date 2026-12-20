@@ -14,6 +14,7 @@ A to-do list for the phone that keeps **Work** and **Personal** apart. Tasks liv
 | Sub-lists | sections inside each project |
 | Priority High / Medium / Low | priority 1 / 2 / 3 |
 | Repeat | a recurring due date ("every Monday") |
+| Notes | the task’s description |
 
 Reminders come from the Todoist app's own notifications; a web app on iPhone cannot send them.
 

@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
     projects: [{ id: 'p-inbox', name: 'Inbox' }, { id: 'p-pers', name: 'personal' }],
     sections: [{ id: 's-home', name: 'Home', project_id: 'p-pers' }],
     tasks: [
-      { id: 't1', project_id: 'p-pers', section_id: 's-home', content: 'Water plants', priority: 1, checked: false, due: { date: ymd(today), string: 'every 3 days', is_recurring: true } },
+      { id: 't1', project_id: 'p-pers', section_id: 's-home', content: 'Water plants', description: 'Only the ferns\nNot the cactus', priority: 1, checked: false, due: { date: ymd(today), string: 'every 3 days', is_recurring: true } },
       { id: 't2', project_id: 'p-pers', section_id: null, content: 'Renew passport', priority: 4, checked: false, due: { date: ymd(today), string: 'today', is_recurring: false } },
       { id: 't3', project_id: 'p-pers', section_id: null, content: 'Plan hike', priority: 1, checked: false, due: null },
     ],
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
     if (method === 'GET' && pathname === '/sections') return paged(db.sections.filter((s) => s.project_id === url.searchParams.get('project_id')));
     if (method === 'POST' && pathname === '/sections') { const s = { id: 's-' + next++, ...body }; db.sections.push(s); return json(s); }
     if (method === 'POST' && pathname === '/tasks') {
-      const t = { id: 't' + next++, project_id: body.project_id, section_id: body.section_id || null, content: body.content, priority: body.priority || 1, checked: false,
+      const t = { id: 't' + next++, project_id: body.project_id, section_id: body.section_id || null, content: body.content, description: body.description || '', priority: body.priority || 1, checked: false,
         due: body.due_string ? { date: ymd(today), string: body.due_string, is_recurring: /every/.test(body.due_string) } : body.due_datetime ? { date: body.due_datetime, string: 'x', is_recurring: false } : body.due_date ? { date: body.due_date, string: 'x', is_recurring: false } : null };
       db.tasks.push(t); return json(t);
     }
@@ -56,6 +56,7 @@ const server = http.createServer((req, res) => {
       if (m[2] === 'close') { t.checked = true; return route.fulfill({ status: 204, headers: cors }); }
       if (m[2] === 'reopen') { t.checked = false; return route.fulfill({ status: 204, headers: cors }); }
       if (m[2] === 'move') { t.section_id = body.section_id || null; return json(t); }
+      if (body.description !== undefined) t.description = body.description;
       Object.assign(t, body.content ? { content: body.content } : {}, body.priority ? { priority: body.priority } : {});
       if (body.due_string === 'no date') t.due = null;
       return json(t);
@@ -81,12 +82,14 @@ const server = http.createServer((req, res) => {
   log(text.includes('Renew passport\nHigh') && !/Water plants\n(High|Medium|Low)/.test(text), 'Todoist priority 4 shows as High, priority 1 as none');
 
   // Add: timed, high priority, in a sub-list.
-  await page.click('#add-task'); await page.fill('#task-content', 'Call dentist');
+  log(text.includes('Only the ferns') && !text.includes('Not the cactus'), 'a task’s notes show their first line under the title', JSON.stringify(text));
+  await page.click('#add-task'); await page.fill('#task-content', 'Call dentist'); await page.fill('#task-notes', '  Ask about the cleaning\nBring the insurance card  ');
   await page.click('.chip:has-text("Tomorrow")'); await page.fill('#task-time', '09:30'); await page.click('label.seg-p1');
   await page.selectOption('#task-section', { label: 'Home' });
   await page.click('.sheet .primary'); await page.waitForSelector('.sheet-host', { state: 'hidden' });
   let c = calls.filter((x) => x.method === 'POST' && x.path === '/tasks').pop();
   log(c.body.project_id === 'p-pers' && c.body.priority === 4 && c.body.section_id === 's-home' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(c.body.due_datetime || '') && !c.body.due_date, 'add sends project, priority 4 (urgent), sub-list and a due time', JSON.stringify(c.body));
+  log(c.body.description === 'Ask about the cleaning\nBring the insurance card', 'add sends the notes as the description, trimmed, line breaks kept', JSON.stringify(c.body.description));
   // Add: repeating weekly, to the other list.
   await page.click('#add-task'); await page.fill('#task-content', 'Team sync'); await page.click('label.seg-work');
   await page.selectOption('#task-repeat', 'weekly');
@@ -100,6 +103,14 @@ const server = http.createServer((req, res) => {
   log(calls.some((x) => x.method === 'POST' && x.path === '/tasks/t2/close'), 'ticking closes the task in Todoist');
   await page.click('.toast-action'); await page.waitForTimeout(600);
   log(calls.some((x) => x.path === '/tasks/t2/reopen') && (await page.locator('#list').innerText()).includes('Renew passport'), 'undo reopens it');
+  // Edit notes alone: only the description goes.
+  await page.click('.row:has-text("Water plants") .row-body');
+  log((await page.inputValue('#task-notes')) === 'Only the ferns\nNot the cactus', 'the edit sheet shows the whole note');
+  await page.fill('#task-notes', '');
+  await page.click('.sheet .primary'); await page.waitForSelector('.sheet-host', { state: 'hidden' }); await page.waitForTimeout(300);
+  let nb = calls.filter((x) => x.method === 'POST' && x.path === '/tasks/t1').pop();
+  log(nb && nb.body.description === '' && Object.keys(nb.body).length === 1, 'clearing notes sends only an empty description', JSON.stringify(nb && nb.body));
+  log(!(await page.locator('#list').innerText()).includes('Only the ferns'), 'and the note is gone from the list');
   // Edit: rename, clear date, move to sub-list.
   await page.click('.row:has-text("Renew passport") .row-body');
   await page.fill('#task-content', 'Renew passport online'); await page.click('.chip:has-text("No date")'); await page.selectOption('#task-section', { label: 'Home' });

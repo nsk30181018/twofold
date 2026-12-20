@@ -1,6 +1,6 @@
 // Keeps the app's own files so it opens without a connection.
 // Tasks are never cached here: they always come from Todoist.
-const CACHE = 'twofold-shell-v1';
+const CACHE = 'twofold-shell-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'core.js', 'store-rest.js', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

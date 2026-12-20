@@ -24,9 +24,12 @@ const server = http.createServer((req, res) => {
     if (scheme === 'light') {
       log(await page.locator('.row').count() === 3, 'work today shows 3 rows', String(await page.locator('.row').count()));
       log((await page.locator('#summary').innerText()).includes('1 late'), 'summary says 1 late', await page.locator('#summary').innerText());
+      const first = await page.locator('#list').innerText();
+      log(first.includes('Use the v3 numbers from Thursday.') && !first.includes('Copy Priya'), 'a note shows its first line under the title');
       // add a task with date, time, repeat, priority, section
       await page.click('#add-task');
       await page.fill('#task-content', 'Prepare board slides');
+      await page.fill('#task-notes', 'Agenda: wins, risks, asks\nPull numbers from the dashboard\nKeep it to 10 slides\nSend to Sam first');
       await page.click('.chip:has-text("Tomorrow")');
       await page.fill('#task-time', '10:15');
       await page.selectOption('#task-repeat', 'weekly');
@@ -38,6 +41,13 @@ const server = http.createServer((req, res) => {
       await page.click('#view-upcoming');
       const up = await page.locator('#list').innerText();
       log(up.includes('Prepare board slides') && up.includes('Repeats') && up.includes('High'), 'added task appears in Upcoming with repeat and priority', up.replace(/\n/g, ' | ').slice(0, 200));
+      log(up.includes('Agenda: wins, risks, asks') && !up.includes('Send to Sam'), 'its note shows one line in the list');
+      await page.click('.row:has-text("Prepare board slides") .row-body');
+      log((await page.inputValue('#task-notes')).endsWith('Send to Sam first'), 'the edit sheet shows the whole note');
+      await shot('2b-edit-with-notes');
+      await page.fill('#task-notes', '');
+      await page.click('.sheet .primary'); await page.waitForSelector('.sheet-host', { state: 'hidden' }); await page.waitForTimeout(300);
+      log(!(await page.locator('#list').innerText()).includes('Agenda: wins'), 'clearing the note removes it');
       await shot('3-upcoming');
       await page.click('#view-all');
       await shot('4-all');

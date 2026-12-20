@@ -8,7 +8,7 @@
     const day = (n) => T.addDays(T.today(), n);
     let next = 100;
     const task = (list, content, o = {}) => ({
-      id: String(next++), list, content, priority: o.p || 4, date: o.d === undefined ? null : day(o.d), time: o.t || null,
+      id: String(next++), list, content, notes: o.n || '', priority: o.p || 4, date: o.d === undefined ? null : day(o.d), time: o.t || null,
       recurring: !!o.every, dueString: o.every || '', every: o.days || 0, sectionId: o.s || null,
     });
     const sections = {
@@ -16,7 +16,7 @@
       personal: [{ id: 's3', name: 'Home' }, { id: 's4', name: 'Errands' }],
     };
     let tasks = [
-      task('work', 'Send revised budget to finance', { p: 1, d: -1, s: 's2' }),
+      task('work', 'Send revised budget to finance', { p: 1, d: -1, s: 's2', n: 'Use the v3 numbers from Thursday.\nCopy Priya.' }),
       task('work', 'Review launch checklist with design', { p: 2, d: 0, t: '14:00', s: 's1' }),
       task('work', 'Weekly status update', { d: 0, every: 'every Friday', days: 7 }),
       task('work', 'Book room for planning offsite', { p: 3, d: 2, s: 's2' }),
@@ -50,13 +50,14 @@
       },
       async addTask(list, f) {
         await wait();
-        const t = task(list, f.content, { p: f.priority, s: f.sectionId });
+        const t = task(list, f.content, { p: f.priority, s: f.sectionId, n: f.notes });
         applyDue(t, f.due); tasks.push(t); return pub(t);
       },
       async updateTask(list, id, patch) {
         await wait();
         const t = tasks.find((x) => x.id === id); if (!t) throw new Error('That task is gone.');
         if (patch.content !== undefined) t.content = patch.content;
+        if (patch.notes !== undefined) t.notes = patch.notes;
         if (patch.priority !== undefined) t.priority = patch.priority;
         if (patch.sectionId !== undefined) t.sectionId = patch.sectionId;
         applyDue(t, patch.due);

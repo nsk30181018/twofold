@@ -90,6 +90,7 @@
         await init();
         const t = await api('POST', '/tasks', {
           content: f.content, project_id: projects[list], priority: T.todoist.toApiPriority(f.priority),
+          ...(f.notes ? { description: f.notes } : {}),
           ...(f.sectionId ? { section_id: f.sectionId } : {}), ...T.todoist.dueFields(f.due, false),
         });
         return T.todoist.normalize(t);
@@ -98,6 +99,7 @@
         await init();
         const body = {};
         if (patch.content !== undefined) body.content = patch.content;
+        if (patch.notes !== undefined) body.description = patch.notes;
         if (patch.priority !== undefined) body.priority = T.todoist.toApiPriority(patch.priority);
         Object.assign(body, T.todoist.dueFields(patch.due, true));
         if (Object.keys(body).length) await api('POST', '/tasks/' + encodeURIComponent(id), body);

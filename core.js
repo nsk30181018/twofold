@@ -38,7 +38,7 @@ window.Twofold = window.Twofold || {};
 
   T.todoist = {
     // A task as Todoist sends it (snake_case from the web API, camelCase from
-    // some clients) becomes { id, content, priority, date, time, recurring, dueString, sectionId }.
+    // some clients) becomes { id, content, notes, priority, date, time, recurring, dueString, sectionId }.
     normalize(t) {
       const due = t.due || null;
       let date = null, time = null;
@@ -56,6 +56,7 @@ window.Twofold = window.Twofold || {};
       return {
         id: String(t.id),
         content: String(t.content || '').trim() || 'Untitled',
+        notes: typeof t.description === 'string' ? t.description : '',
         priority: 5 - Math.min(4, Math.max(1, api)),
         date, time,
         recurring: !!(due && (due.is_recurring ?? due.isRecurring)),

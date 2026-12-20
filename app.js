@@ -148,7 +148,13 @@
 
     const rowFor = (t, d) => h('li', { class: 'row', dataset: { id: t.id } },
       h('button', { class: 'tick tick-' + t.priority, type: 'button', 'aria-label': 'Complete: ' + t.content, onclick: () => complete(t) }, icon('check')),
-      h('button', { class: 'row-body', type: 'button', onclick: () => openSheet('edit', t) }, h('span', { class: 'row-title', text: t.content }), metaFor(t, d)));
+      h('button', { class: 'row-body', type: 'button', onclick: () => openSheet('edit', t) }, h('span', { class: 'row-title', text: t.content }), notesFor(t), metaFor(t, d)));
+
+    // The first line of a task's notes, as a hint that there is more inside.
+    function notesFor(t) {
+      const first = (t.notes || '').split('\n').map((x) => x.trim()).find(Boolean);
+      return first ? h('span', { class: 'row-notes', text: first }) : null;
+    }
 
     function emptyFor(d) {
       const now = T.today(), open = d.tasks.length;
@@ -244,17 +250,24 @@
       } catch (e) { await loadList(list, true); toast(e.message || 'Couldn’t complete that task.'); }
     }
 
+    // Notes keep their inner line breaks; spaces at either end go.
+    const tidy = (x) => String(x || '').trim();
+
     // ---- Add and edit sheet -----------------------------------------------------
     function openSheet(mode, task, saved) {
       const d = () => S.data[draft.list];
       const draft = saved || (mode === 'edit'
-        ? { list: S.list, content: task.content, date: task.date || '', time: task.time || '', repeat: task.recurring ? 'keep' : 'none', priority: task.priority, sectionId: task.sectionId || '' }
-        : { list: S.list, content: '', date: S.view === 'today' ? T.today() : '', time: '', repeat: 'none', priority: 4, sectionId: '' });
+        ? { list: S.list, content: task.content, notes: task.notes || '', date: task.date || '', time: task.time || '', repeat: task.recurring ? 'keep' : 'none', priority: task.priority, sectionId: task.sectionId || '' }
+        : { list: S.list, content: '', notes: '', date: S.view === 'today' ? T.today() : '', time: '', repeat: 'none', priority: 4, sectionId: '' });
       const original = mode === 'edit' ? { ...draft, ...(saved ? saved.original : {}) } : null;
       S.sheet = { mode, id: task && task.id, draft, original };
 
       const content = h('input', { id: 'task-content', type: 'text', maxlength: '300', placeholder: 'What needs doing?', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Task', value: draft.content, oninput: () => { draft.content = content.value; error.hidden = true; } });
       const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+      // Notes grow with their text, up to a point; Todoist keeps them as the task's description.
+      const notes = h('textarea', { id: 'task-notes', rows: '1', maxlength: '16000', placeholder: 'Notes: details, links, anything else', 'aria-label': 'Notes', oninput: () => { draft.notes = notes.value; grow(); } });
+      notes.value = draft.notes || '';
+      const grow = () => { notes.style.height = 'auto'; notes.style.height = Math.min(notes.scrollHeight + 2, 220) + 'px'; };
       const title = h('h2', { id: 'sheet-title' });
       const date = h('input', { id: 'task-date', type: 'date', 'aria-label': 'Due date', value: draft.date, onchange: () => { draft.date = date.value; sync(); } });
       const time = h('input', { id: 'task-time', type: 'time', 'aria-label': 'Due time', value: draft.time, onchange: () => { draft.time = time.value; } });
@@ -299,13 +312,14 @@
         try {
           if (mode === 'add') {
             const list = draft.list;
-            const made = await store.addTask(list, { content: text, priority: draft.priority, sectionId: draft.sectionId || null, due });
+            const made = await store.addTask(list, { content: text, notes: tidy(draft.notes), priority: draft.priority, sectionId: draft.sectionId || null, due });
             if (S.data[list].loaded) S.data[list].tasks.push(made);
             closeSheet(); draw();
             toast(list === S.list ? 'Added' : 'Added to ' + LISTS[list]);
           } else {
             const patch = {};
             if (text !== original.content) patch.content = text;
+            if (tidy(draft.notes) !== tidy(original.notes)) patch.notes = tidy(draft.notes);
             if (draft.priority !== original.priority) patch.priority = draft.priority;
             if ((draft.sectionId || '') !== (original.sectionId || '')) patch.sectionId = draft.sectionId || null;
             if (draft.repeat !== 'keep' && (draft.date !== original.date || draft.time !== original.time || draft.repeat !== original.repeat)) patch.due = { ...due, wasRecurring: task.recurring };
@@ -318,6 +332,7 @@
       } },
         h('div', { class: 'sheet-head' }, title, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, icon('close'))),
         content, error,
+        notes,
         listPick ? h('div', { class: 'field' }, h('span', { class: 'label', text: 'List' }), listPick) : null,
         h('div', { class: 'field' }, h('span', { class: 'label', text: 'Due' }), h('div', { class: 'chips' }, quick), h('div', { class: 'pair' }, date, time)),
         h('div', { class: 'field' }, h('span', { class: 'label', text: 'Priority' }), priority),
@@ -331,6 +346,7 @@
       sync();
       sheetHost.replaceChildren(h('div', { class: 'backdrop', onclick: closeSheet }), form);
       sheetHost.hidden = false;
+      grow();
       if (mode === 'add') content.focus();
     }
     function closeSheet() { S.sheet = null; sheetHost.hidden = true; sheetHost.replaceChildren(); }
@@ -357,7 +373,7 @@
       const d = S.data[S.list];
       e.detail.setRows('#list', d.tasks.slice().sort(byDate).map((t) => ({
         Task: t.content, List: LISTS[S.list], Due: t.date ? t.date + (t.time ? ' ' + t.time : '') : '', Repeats: t.recurring ? t.dueString || 'yes' : '',
-        Priority: PRIORITIES[t.priority - 1][1], 'Sub-list': (d.sections.find((s) => s.id === t.sectionId) || {}).name || '',
+        Priority: PRIORITIES[t.priority - 1][1], 'Sub-list': (d.sections.find((s) => s.id === t.sectionId) || {}).name || '', Notes: t.notes || '',
       })));
     });
 
