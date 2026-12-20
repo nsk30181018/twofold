@@ -308,7 +308,7 @@
             if (text !== original.content) patch.content = text;
             if (draft.priority !== original.priority) patch.priority = draft.priority;
             if ((draft.sectionId || '') !== (original.sectionId || '')) patch.sectionId = draft.sectionId || null;
-            if (draft.repeat !== 'keep' && (draft.date !== original.date || draft.time !== original.time || draft.repeat !== original.repeat)) patch.due = due;
+            if (draft.repeat !== 'keep' && (draft.date !== original.date || draft.time !== original.time || draft.repeat !== original.repeat)) patch.due = { ...due, wasRecurring: task.recurring };
             const list = S.list;
             if (Object.keys(patch).length) await store.updateTask(list, task.id, patch);
             closeSheet();
