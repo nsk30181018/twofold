@@ -1,0 +1,44 @@
+{
+ "skill": "870f07ed.83917529",
+ "harness": "1.1",
+ "name": "Work today",
+ "prompt": "My Work to-do list from Todoist: show today's and late tasks, let me tick them off, and a quick add that opens my Work project in Todoist. Keep it separate from Personal.",
+ "look": {
+  "level": 3,
+  "style": "Folder tab",
+  "idea": "How many work tasks are left today",
+  "hero": "Count of today's work tasks, then the tasks with Done",
+  "archetype": "color-coded list",
+  "palette": "deep blue ground, white ink, yellow for the count and late",
+  "type": "default, rows 13 over 13"
+ },
+ "hosts": [
+  "app.todoist.com"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "Todoist",
+  "tools": [
+   "find-tasks",
+   "complete-tasks",
+   "find-projects"
+  ],
+  "reads": [
+   "find-projects",
+   "find-tasks"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}
